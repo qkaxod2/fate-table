@@ -13,6 +13,7 @@ import {
   openPreset,
   presetFromScene,
   saveNpc,
+  saveNpcItems,
   saveScene,
   type NpcPayload,
   type SavedNpc,
@@ -40,16 +41,42 @@ function useLibrary<T>(load: () => Promise<T[]>) {
   return { items, error, reload };
 }
 
-/** NPC 보관함: 눌러서 이 방에 부르기, 지우기, JSON으로 내려받거나 올리기 */
+/** NPC 보관함: 눌러서(또는 여러 명 골라) 이 방에 부르기, 지우기, JSON으로 내려받거나 올리기 */
 export function NpcLibrary({ run, pending }: { run: Run; pending: boolean }) {
-  const { items, error, reload } = useLibrary<SavedNpc>(listNpcs);
+  const { items: loaded, error, reload } = useLibrary<SavedNpc>(listNpcs);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const file = useRef<HTMLInputElement>(null);
   if (error) return <p className={styles.help}>보관함을 읽지 못함. 잠시 뒤 다시</p>;
-  if (!items) return <p className={styles.help}>보관함 읽는 중…</p>;
+  if (!loaded) return <p className={styles.help}>보관함 읽는 중…</p>;
+  // 책장에서 보관함으로 치운 NPC는 방에서 감춘다
+  const items = loaded.filter((n) => !n.archived);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = words.length
+    ? items.filter((n) => {
+        const hay = [n.npc.name, n.npc.highConcept, ...(n.tags ?? [])].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(w));
+      })
+    : items;
+  const callMany = async () => {
+    const list = items.filter((n) => picked.includes(n.key));
+    setBusy('many');
+    let made = 0;
+    for (const n of list) {
+      const evs = await run({ type: 'character.create', payload: { ...n.npc, isNpc: true } });
+      if (!evs.length) break;
+      made++;
+    }
+    setBusy(null);
+    setPicked([]);
+    setNote(
+      made === list.length ? `NPC ${made}명을 불렀다` : `${list.length}명 중 ${made}명만 불렀다`,
+    );
+  };
   const download = () => {
-    const blob = new Blob([npcsJson(items)], { type: 'application/json' });
+    const blob = new Blob([npcsJson(loaded)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'npcs.json';
@@ -69,10 +96,10 @@ export function NpcLibrary({ run, pending }: { run: Run; pending: boolean }) {
       setNote('이 파일에서 NPC를 찾지 못했다');
       return;
     }
-    const { fresh, portraits } = mergeNpcs(items, got);
+    const { fresh, portraits } = mergeNpcs(loaded, got);
     try {
       for (const n of fresh) await saveNpc(n);
-      for (const x of portraits) await saveNpc(x.npc, x.key);
+      await saveNpcItems(portraits.map((x) => ({ ...x, savedAt: new Date().toISOString() })));
     } catch {
       setNote('보관함에 저장하지 못했다. 잠시 뒤 다시');
       void reload();
@@ -93,36 +120,69 @@ export function NpcLibrary({ run, pending }: { run: Run; pending: boolean }) {
           수 있다.
         </p>
       ) : (
-        <ul className={styles.library}>
-          {items.map((n) => (
-            <li key={n.key}>
-              <span>
-                <b>{n.npc.name}</b>
-                <small>{n.npc.highConcept}</small>
-              </span>
-              <button
-                type="button"
-                className={styles.ghost}
-                disabled={pending || busy === n.key}
-                onClick={async () => {
-                  setBusy(n.key);
-                  await run({ type: 'character.create', payload: { ...n.npc, isNpc: true } });
-                  setBusy(null);
-                }}
-              >
-                부르기
-              </button>
-              <button
-                type="button"
-                className={styles.ghost}
-                aria-label={`${n.npc.name} 보관함에서 지우기`}
-                onClick={() => void deleteNpc(n.key).then(reload)}
-              >
-                지우기
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {items.length > 6 && (
+            <input
+              type="search"
+              className={styles.librarySearch}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="이름 · 하이 컨셉 · 태그로 찾기"
+              aria-label="NPC 보관함에서 찾기"
+            />
+          )}
+          <ul className={styles.library}>
+            {shown.map((n) => (
+              <li key={n.key}>
+                <input
+                  type="checkbox"
+                  checked={picked.includes(n.key)}
+                  onChange={(e) =>
+                    setPicked((p) =>
+                      e.target.checked ? [...p, n.key] : p.filter((k) => k !== n.key),
+                    )
+                  }
+                  aria-label={`${n.npc.name} 고르기`}
+                />
+                <span>
+                  <b>{n.npc.name}</b>
+                  <small>{n.npc.highConcept}</small>
+                </span>
+                <button
+                  type="button"
+                  className={styles.ghost}
+                  disabled={pending || busy !== null}
+                  onClick={async () => {
+                    setBusy(n.key);
+                    await run({ type: 'character.create', payload: { ...n.npc, isNpc: true } });
+                    setBusy(null);
+                  }}
+                >
+                  부르기
+                </button>
+                <button
+                  type="button"
+                  className={styles.ghost}
+                  aria-label={`${n.npc.name} 보관함에서 지우기`}
+                  onClick={() => void deleteNpc(n.key).then(reload)}
+                >
+                  지우기
+                </button>
+              </li>
+            ))}
+          </ul>
+          {picked.length > 0 && (
+            <button
+              type="button"
+              className={styles.ghost}
+              disabled={pending || busy !== null}
+              aria-busy={busy === 'many' || undefined}
+              onClick={() => void callMany()}
+            >
+              {busy === 'many' ? '부르는 중…' : `고른 ${picked.length}명 한꺼번에 부르기`}
+            </button>
+          )}
+        </>
       )}
       <div className={styles.libraryFile}>
         <button type="button" className={styles.ghost} onClick={() => file.current?.click()}>

@@ -158,6 +158,9 @@ export function CreationWizard() {
       ...(story.trim() ? { backstory: story.trim() } : {}),
       portraitUrl: portrait,
       savedAt: new Date().toISOString(),
+      // 고칠 때 책장 태그·보관 표시는 그대로 둔다
+      ...(editing?.tags ? { tags: editing.tags } : {}),
+      ...(editing?.archived ? { archived: true } : {}),
     });
     setSaved(true);
     playSfx('milestone', 0.5);
