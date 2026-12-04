@@ -21,6 +21,10 @@ export interface SavedNpc {
   key: string;
   savedAt: string;
   npc: NpcPayload;
+  /** 책장 정리용 태그. 방에 부를 때는 보내지 않는다 */
+  tags?: string[];
+  /** 책장의 보관함으로 치운 NPC. 방의 NPC 보관함 목록에서 숨긴다 */
+  archived?: boolean;
 }
 
 export interface ScenePreset {
@@ -79,7 +83,7 @@ async function list<T>(kind: Kind): Promise<T[]> {
     .select('data')
     .eq('kind', kind)
     .order('saved_at', { ascending: false })
-    .limit(100);
+    .limit(500);
   if (error) throw error;
   return data.map((r) => r.data as T);
 }
@@ -92,15 +96,34 @@ async function save(kind: Kind, key: string, item: { savedAt: string }): Promise
   if (error) throw error;
 }
 
+async function saveMany(kind: Kind, items: Array<{ key: string; savedAt: string }>) {
+  if (items.length === 0) return;
+  const { sb, uid } = await client();
+  const { error } = await sb
+    .from('gm_library')
+    .upsert(items.map((x) => ({ user_id: uid, kind, key: x.key, data: x, saved_at: x.savedAt })));
+  if (error) throw error;
+}
+
 async function remove(kind: Kind, key: string): Promise<void> {
   const { sb } = await client();
   const { error } = await sb.from('gm_library').delete().eq('kind', kind).eq('key', key);
   if (error) throw error;
 }
 
+async function removeMany(kind: Kind, keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const { sb } = await client();
+  const { error } = await sb.from('gm_library').delete().eq('kind', kind).in('key', keys);
+  if (error) throw error;
+}
+
 export const listNpcs = () => list<SavedNpc>('npc');
 export const listScenes = () => list<ScenePreset>('scene');
 export const deleteNpc = (key: string) => remove('npc', key);
+export const deleteNpcs = (keys: string[]) => removeMany('npc', keys);
+/** 태그·보관 표시까지 그대로 여러 NPC를 저장한다 (savedAt은 부른 쪽이 정한다) */
+export const saveNpcItems = (items: SavedNpc[]) => saveMany('npc', items);
 export const deleteScene = (key: string) => remove('scene', key);
 
 export const listBackdrops = () => list<SavedBackdrop>('backdrop');
@@ -156,8 +179,12 @@ export function backdropName(file: string): string {
     .trim();
 }
 
-export function saveNpc(npc: NpcPayload, key: string = crypto.randomUUID()): Promise<void> {
-  const item: SavedNpc = { key, savedAt: new Date().toISOString(), npc };
+export function saveNpc(
+  npc: NpcPayload,
+  key: string = crypto.randomUUID(),
+  meta: Pick<SavedNpc, 'tags' | 'archived'> = {},
+): Promise<void> {
+  const item: SavedNpc = { key, savedAt: new Date().toISOString(), npc, ...meta };
   return save('npc', key, item);
 }
 

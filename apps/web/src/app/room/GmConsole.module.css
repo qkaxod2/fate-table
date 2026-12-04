@@ -509,6 +509,28 @@
   font-size: 13px;
 }
 
+.library li > input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--seal);
+}
+
+.librarySearch {
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--r-ctl);
+  background: var(--plate);
+  color: var(--ink-1);
+  font: 400 13px / 1.4 var(--f-ui);
+}
+
+.library + .ghost {
+  margin: 0 0 var(--s-3);
+}
+
 .libraryFile {
   display: flex;
   gap: 6px;

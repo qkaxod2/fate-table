@@ -11,7 +11,14 @@ export type CharacterDraft = Extract<Command, { type: 'character.create' }>['pay
   key: string;
   portraitUrl?: string;
   savedAt: string;
+  /** 책장 정리용 태그 (시나리오·무리 이름 등). 방에는 보내지 않는다 */
+  tags?: string[];
+  /** 책장의 보관함으로 치운 시트. 지우지 않고 목록에서만 숨긴다 */
+  archived?: boolean;
 };
+
+/** 이 브라우저에 남겨 두는 최대 수 (계정 보관함은 따로 더 많이 둔다) */
+const LOCAL_MAX = 200;
 
 const KEY = 'fate.myCharacters';
 
@@ -25,14 +32,27 @@ export function loadMyCharacters(): CharacterDraft[] {
 }
 
 export function saveMyCharacter(c: CharacterDraft): void {
+  saveLocal([c]);
+  const sb = getSupabase();
+  if (sb) void pushCharacters(sb, [c]).catch(() => undefined);
+}
+
+function saveLocal(list: CharacterDraft[]): void {
   try {
-    const rest = loadMyCharacters().filter((x) => x.key !== c.key);
-    localStorage.setItem(KEY, JSON.stringify([c, ...rest].slice(0, 20)));
+    const keys = new Set(list.map((c) => c.key));
+    const rest = loadMyCharacters().filter((x) => !keys.has(x.key));
+    localStorage.setItem(KEY, JSON.stringify([...list, ...rest].slice(0, LOCAL_MAX)));
   } catch {
     // 저장소를 못 쓰는 환경(사생활 보호 모드 등)에서는 조용히 넘어간다
   }
+}
+
+/** 여러 시트를 한 번에 저장한다 (태그·보관 일괄 바꾸기, 가져오기). 계정 보관함 저장이 끝날 때까지 기다린다 */
+export async function saveMyCharacters(list: CharacterDraft[]): Promise<void> {
+  if (list.length === 0) return;
+  saveLocal(list);
   const sb = getSupabase();
-  if (sb) void pushCharacters(sb, [c]).catch(() => undefined);
+  if (sb) await pushCharacters(sb, list);
 }
 
 async function sessionUser(sb: SupabaseClient): Promise<string | null> {
@@ -78,7 +98,7 @@ export async function listMyCharacters(): Promise<CharacterDraft[]> {
     .from('saved_characters')
     .select('data')
     .order('saved_at', { ascending: false })
-    .limit(50);
+    .limit(500);
   if (error) return local;
   const remote = data.map((r) => r.data as CharacterDraft);
   // 서버에 없거나 서버 판보다 나중에 고친 것만 올린다 (다른 기기에서 고친 판을 덮지 않게)
@@ -100,25 +120,32 @@ export async function findMyCharacter(key: string): Promise<CharacterDraft | nul
  * 저장한 캐릭터를 지운다. 계정 보관함에서 먼저 지우고, 거기서 실패하면 이 브라우저의 것도
  * 남겨 둔다 (한쪽만 지우면 다음 목록에서 다시 살아난다).
  */
-export async function deleteMyCharacter(key: string): Promise<void> {
+export function deleteMyCharacter(key: string): Promise<void> {
+  return deleteMyCharacters([key]);
+}
+
+/** 여러 시트를 한 번에 지운다 */
+export async function deleteMyCharacters(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
   const sb = getSupabase();
   if (sb && (await sessionUser(sb))) {
-    const { error } = await sb.from('saved_characters').delete().eq('key', key);
+    const { error } = await sb.from('saved_characters').delete().in('key', keys);
     if (error) throw error;
   }
+  const gone = new Set(keys);
   try {
-    localStorage.setItem(KEY, JSON.stringify(loadMyCharacters().filter((x) => x.key !== key)));
+    localStorage.setItem(KEY, JSON.stringify(loadMyCharacters().filter((x) => !gone.has(x.key))));
   } catch {
     // 저장소를 못 쓰는 환경
   }
 }
 
-/** 같은 내용을 새 키로 저장한다. 같은 캐릭터를 조금 바꾼 판을 만들 때 */
-export function copyMyCharacter(c: CharacterDraft): CharacterDraft {
+/** 같은 내용을 새 키로 저장한다. 이름을 주지 않으면 「이름 사본」 */
+export function copyMyCharacter(c: CharacterDraft, name = `${c.name} 사본`): CharacterDraft {
   const copy: CharacterDraft = {
     ...c,
     key: crypto.randomUUID(),
-    name: `${c.name} 사본`.slice(0, 40),
+    name: name.slice(0, 40),
     savedAt: new Date().toISOString(),
   };
   saveMyCharacter(copy);

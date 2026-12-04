@@ -24,11 +24,13 @@ export function BringCharacter({ run, has, brought }: Props) {
   /** 데려오는 중인 초안 키. 응답이 오기 전에 다시 누르면 무시한다 */
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
-  const [drafts, setDrafts] = useState<CharacterDraft[]>(loadMyCharacters);
+  const [drafts, setDrafts] = useState<CharacterDraft[]>(() =>
+    loadMyCharacters().filter((d) => !d.archived),
+  );
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    void listMyCharacters().then((list) => alive && setDrafts(list));
+    void listMyCharacters().then((list) => alive && setDrafts(list.filter((d) => !d.archived)));
     return () => {
       alive = false;
     };
@@ -39,7 +41,7 @@ export function BringCharacter({ run, has, brought }: Props) {
     busyRef.current = true;
     setBusy(d.key);
     try {
-      const { key, savedAt: _s, ...payload } = d;
+      const { key, savedAt: _s, tags: _t, archived: _a, ...payload } = d;
       const evs = await run({ type: 'character.create', payload: { ...payload, sourceKey: key } });
       if (evs.length) setOpen(false);
     } finally {
