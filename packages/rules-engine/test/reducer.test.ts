@@ -347,7 +347,9 @@ describe('dismissing an NPC', () => {
   it('is GM-only and never removes a PC', () => {
     const t = withNpcAspect();
     expect(() => t.run(P1, { type: 'character.dismiss', payload: { id: 'npc' } })).toThrow();
-    expect(() => t.run(GM, { type: 'character.dismiss', payload: { id: 'a' } })).toThrow('only NPCs');
+    expect(() => t.run(GM, { type: 'character.dismiss', payload: { id: 'a' } })).toThrow(
+      'only NPCs',
+    );
   });
 
   it('waits until a conflict with the NPC is over', () => {
@@ -659,5 +661,58 @@ describe('stage.fx', () => {
       code: 'FORBIDDEN_ROLE',
     });
     expect(() => parseCommand({ type: 'stage.fx', payload: { kind: 'boom' } })).toThrow();
+  });
+});
+
+describe('GM hand edits to stress and consequences', () => {
+  it('lets the GM check and clear stress boxes on PCs and NPCs', () => {
+    const t = table();
+    t.run(GM, { type: 'stress.set', payload: { characterId: 'a', box: 2, used: true } });
+    t.run(GM, { type: 'stress.set', payload: { characterId: 'npc', box: 3, used: true } });
+    expect(t.state.characters.a!.stress).toEqual([false, true, false]);
+    expect(t.state.characters.npc!.stress).toEqual([false, false, true]);
+    t.run(GM, { type: 'stress.set', payload: { characterId: 'a', box: 2, used: false } });
+    expect(t.state.characters.a!.stress).toEqual([false, false, false]);
+  });
+
+  it('lets the GM write, rewrite and clear a consequence', () => {
+    const t = table();
+    t.run(GM, {
+      type: 'consequence.set',
+      payload: { characterId: 'npc', slot: 'moderate', text: '부러진 팔' },
+    });
+    const first = t.state.characters.npc!.consequences.moderate!;
+    expect(t.state.aspects[first.aspectId]).toMatchObject({
+      kind: 'consequence',
+      ownerId: 'npc',
+      text: '부러진 팔',
+    });
+    t.run(GM, {
+      type: 'consequence.set',
+      payload: { characterId: 'npc', slot: 'moderate', text: '금 간 팔' },
+    });
+    expect(t.state.characters.npc!.consequences.moderate!.aspectId).toBe(first.aspectId);
+    expect(t.state.aspects[first.aspectId]!.text).toBe('금 간 팔');
+    t.run(GM, { type: 'consequence.clear', payload: { characterId: 'npc', slot: 'moderate' } });
+    expect(t.state.characters.npc!.consequences.moderate).toBeUndefined();
+    expect(t.state.aspects[first.aspectId]).toBeUndefined();
+  });
+
+  it('keeps hand edits GM-only', () => {
+    const t = table();
+    expect(
+      validate(
+        t.state,
+        { type: 'stress.set', payload: { characterId: 'a', box: 1, used: true } },
+        P1,
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN_ROLE' });
+    expect(
+      validate(
+        t.state,
+        { type: 'consequence.set', payload: { characterId: 'a', slot: 'mild', text: 'x' } },
+        P1,
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN_ROLE' });
   });
 });

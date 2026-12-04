@@ -147,6 +147,15 @@ export interface EventPayloads {
   'character.taken_out': { characterId: string; conflictId: string | null };
   'consequence.recovery_started': { characterId: string; slot: ConsequenceSlot };
   'consequence.cleared': { characterId: string; slot: ConsequenceSlot };
+  /** GM이 스트레스 칸을 손으로 바꿨다 */
+  'stress.set': { characterId: string; box: 1 | 2 | 3; used: boolean };
+  /** GM이 후유증을 손으로 적었다 (aspectId가 이미 있던 것이면 글만 고친 것) */
+  'consequence.set': {
+    characterId: string;
+    slot: ConsequenceSlot;
+    aspectId: string;
+    text: string;
+  };
   'contest.started': { contestId: string; sides: string[] };
   'contest.exchange': { contestId: string; winnerId: string | null; victories: 1 | 2 };
   'contest.ended': { contestId: string; winnerId: string | null };

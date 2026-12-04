@@ -73,6 +73,9 @@ export function CharacterSheet({
   const [stuntAction, setStuntAction] = useState<Action>('overcome');
   const [editAspect, setEditAspect] = useState<string | null>(null);
   const [aspectText, setAspectText] = useState('');
+  /** GM이 손으로 적고 있는 후유증 칸 */
+  const [consEdit, setConsEdit] = useState<(typeof CONSEQUENCE_SLOTS)[number] | null>(null);
+  const [consText, setConsText] = useState('');
   /** 보관함 저장: 플레이어는 내 캐릭터 보관함(성장 반영), GM은 NPC 보관함 */
   const [keepState, setKeepState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const keep = async () => {
@@ -105,6 +108,7 @@ export function CharacterSheet({
     changed ||
     !!stuntText.trim() ||
     editAspect !== null ||
+    consEdit !== null ||
     (story !== null && story.trim() !== (c.backstory ?? ''));
 
   return (
@@ -507,15 +511,35 @@ export function CharacterSheet({
           {term('stress')} · {term('consequence')}
         </h3>
         <div className={styles.stress} aria-label={term('stress')}>
-          {c.stress.map((used, i) => (
-            <span
-              key={i}
-              data-used={used || undefined}
-              aria-label={`${i + 1}번 칸 ${used ? '참' : '비어 있음'}`}
-            >
-              {i + 1}
-            </span>
-          ))}
+          {c.stress.map((used, i) =>
+            isGm ? (
+              <button
+                key={i}
+                type="button"
+                data-used={used || undefined}
+                aria-pressed={used}
+                aria-label={`${i + 1}번 칸 ${used ? '참 (눌러서 비우기)' : '비어 있음 (눌러서 체크)'}`}
+                title={used ? '눌러서 비우기' : '눌러서 체크'}
+                disabled={pending}
+                onClick={() =>
+                  void run({
+                    type: 'stress.set',
+                    payload: { characterId: c.id, box: (i + 1) as 1 | 2 | 3, used: !used },
+                  })
+                }
+              >
+                {i + 1}
+              </button>
+            ) : (
+              <span
+                key={i}
+                data-used={used || undefined}
+                aria-label={`${i + 1}번 칸 ${used ? '참' : '비어 있음'}`}
+              >
+                {i + 1}
+              </span>
+            ),
+          )}
         </div>
         <ul className={styles.cons}>
           {CONSEQUENCE_SLOTS.map((slot) => {
@@ -526,39 +550,96 @@ export function CharacterSheet({
                 <span className={styles.slot}>
                   {term(slot)} <small>−{slot === 'mild' ? 2 : slot === 'moderate' ? 4 : 6}</small>
                 </span>
-                <span className={styles.consText}>
-                  {asp?.text ?? (cur ? '후유증' : '비어 있음')}
-                  {cur?.recovering && <small> · 회복 중</small>}
-                </span>
-                {cur && !cur.recovering && canEdit && (
-                  <button
-                    type="button"
-                    className={styles.mini}
-                    disabled={pending}
-                    onClick={() =>
-                      void run({
-                        type: 'consequence.startRecovery',
-                        payload: { characterId: c.id, slot },
-                      })
-                    }
+                {consEdit === slot ? (
+                  <form
+                    className={styles.inlineForm}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const text = consText.trim();
+                      if (text && text !== asp?.text)
+                        void run({
+                          type: 'consequence.set',
+                          payload: { characterId: c.id, slot, text },
+                        });
+                      setConsEdit(null);
+                    }}
                   >
-                    회복 시작
-                  </button>
-                )}
-                {cur && isGm && (
-                  <button
-                    type="button"
-                    className={styles.mini}
-                    disabled={pending}
-                    onClick={() =>
-                      void run({
-                        type: 'consequence.clear',
-                        payload: { characterId: c.id, slot },
-                      })
-                    }
-                  >
-                    지우기
-                  </button>
+                    <input
+                      autoFocus
+                      aria-label={`${term(slot)} 문구`}
+                      placeholder="예: 삔 발목"
+                      value={consText}
+                      maxLength={80}
+                      onChange={(e) => setConsText(e.target.value)}
+                    />
+                    <span className={styles.row}>
+                      <button
+                        type="button"
+                        className={styles.ghost}
+                        onClick={() => setConsEdit(null)}
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="submit"
+                        className={styles.primary}
+                        disabled={pending || !consText.trim()}
+                      >
+                        {cur ? '고치기' : '적기'}
+                      </button>
+                    </span>
+                  </form>
+                ) : (
+                  <>
+                    <span className={styles.consText}>
+                      {asp?.text ?? (cur ? '후유증' : '비어 있음')}
+                      {cur?.recovering && <small> · 회복 중</small>}
+                    </span>
+                    {cur && !cur.recovering && canEdit && (
+                      <button
+                        type="button"
+                        className={styles.mini}
+                        disabled={pending}
+                        onClick={() =>
+                          void run({
+                            type: 'consequence.startRecovery',
+                            payload: { characterId: c.id, slot },
+                          })
+                        }
+                      >
+                        회복 시작
+                      </button>
+                    )}
+                    {cur && isGm && (
+                      <button
+                        type="button"
+                        className={styles.mini}
+                        disabled={pending}
+                        onClick={() =>
+                          void run({
+                            type: 'consequence.clear',
+                            payload: { characterId: c.id, slot },
+                          })
+                        }
+                      >
+                        지우기
+                      </button>
+                    )}
+                    {isGm && (
+                      <button
+                        type="button"
+                        className={styles.mini}
+                        disabled={pending}
+                        title={cur ? '후유증 문구 고치기' : '이 칸에 후유증 적기'}
+                        onClick={() => {
+                          setConsEdit(slot);
+                          setConsText(asp?.text ?? '');
+                        }}
+                      >
+                        {cur ? '고치기' : '적기'}
+                      </button>
+                    )}
+                  </>
                 )}
               </li>
             );
