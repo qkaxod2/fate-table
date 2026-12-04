@@ -74,7 +74,9 @@ import { useMusic } from '@/fx/music';
 import { SceneAmbience } from '@/components/ambience/SceneAmbience';
 import { sceneImage } from '@/lib/ambience';
 import { StageFxMenu } from './StageFxMenu';
+import { menuProps, type MenuItem } from '@/components/ui/ContextMenu';
 import { toast, Toaster } from '@/components/ui/Toast';
+import { copyText } from '@/lib/sheetText';
 import { useSceneAmbience } from '@/fx/ambience';
 import { playSfx, sfxForEvents, sfxForOutcome } from '@/fx/sfx';
 import { ApiError } from '@/lib/api';
@@ -1130,6 +1132,88 @@ export function RoomTable({
       docked={wide}
     />
   );
+  // ---------- 우클릭 메뉴 ----------
+  const copyOut = async (text: string) =>
+    toast(
+      (await copyText(text))
+        ? { text: '복사됨', tone: 'success', key: 'ctx-copy' }
+        : { text: '복사 못 함', tone: 'error', key: 'ctx-copy' },
+    );
+  /** 입력칸에 글을 이어 붙이고 커서를 옮긴다 (GM은 말하기 칸으로 바꾼다) */
+  const quote = (text: string) => {
+    if (isGm) setComposeMode('chat');
+    setChat((v) => `${v}${v && !v.endsWith(' ') ? ' ' : ''}「${text}」 `);
+    window.setTimeout(() => chatField.current?.focus(), 0);
+  };
+  const aspectMenu = (a: Aspect): MenuItem[] => [
+    { label: '문구 복사', run: () => copyOut(a.text) },
+    ...(role !== 'spectator' ? [{ label: '채팅에 인용', run: () => quote(a.text) }] : []),
+    ...(isGm
+      ? [
+          'sep' as const,
+          a.hidden
+            ? {
+                label: '모두에게 공개',
+                run: () => run({ type: 'aspect.reveal', payload: { aspectId: a.id } }),
+              }
+            : {
+                label: `${term('compel')} 걸기…`,
+                run: () => setGmOpen({ tool: 'compel', aspectId: a.id }),
+              },
+          ...(a.kind !== 'consequence'
+            ? [
+                {
+                  label: '지우기',
+                  danger: true,
+                  run: () => run({ type: 'aspect.remove', payload: { aspectId: a.id } }),
+                },
+              ]
+            : []),
+        ]
+      : []),
+  ];
+  const characterMenu = (c: Character): MenuItem[] => {
+    const mine = controllable.some((x) => x.id === c.id);
+    const faces = EXPRESSIONS.filter((e) => c.standing?.[e.id]);
+    const face = c.expression ?? 'neutral';
+    return [
+      { label: '시트 열기', run: () => setSheetId(c.id) },
+      ...(mine && c.id !== me?.id
+        ? [{ label: `${josa(c.name, '으로/로')} 움직이기`, run: () => setActingId(c.id) }]
+        : []),
+      { label: '이름 복사', run: () => copyOut(c.name) },
+      ...(isGm && !c.isNpc
+        ? [
+            'sep' as const,
+            {
+              label: `${term('fatePoint')} +1`,
+              run: () => run({ type: 'fate.adjust', payload: { target: c.id, delta: 1 } }),
+            },
+            {
+              label: `${term('fatePoint')} −1`,
+              disabled: c.fatePoints <= 0,
+              run: () => run({ type: 'fate.adjust', payload: { target: c.id, delta: -1 } }),
+            },
+          ]
+        : []),
+      ...(mine && faces.length > 1
+        ? [
+            'sep' as const,
+            { heading: '표정' },
+            ...faces.map((e) => ({
+              label: e.label,
+              disabled: face === e.id,
+              hint: face === e.id ? '지금' : undefined,
+              run: () =>
+                run({
+                  type: 'character.expression',
+                  payload: { characterId: c.id, expression: e.id === 'neutral' ? null : e.id },
+                }),
+            })),
+          ]
+        : []),
+    ];
+  };
   const partyList = (
     <ul>
       {party.map((c) => {
@@ -1138,6 +1222,7 @@ export function RoomTable({
           <li key={c.id}>
             <button
               type="button"
+              {...menuProps(() => characterMenu(c), { title: c.name, longPress: true })}
               className={rt.member}
               data-me={c.id === me?.id || undefined}
               data-npc={c.isNpc || undefined}
@@ -1533,6 +1618,7 @@ export function RoomTable({
               canControl={canControl}
               pending={pending}
               auto="hidden"
+              onSheet={setSheetId}
             />
           </div>
           {roll && !rolling && isFolded && outcome && result && (
@@ -1589,6 +1675,7 @@ export function RoomTable({
             return (
               <div
                 key={tagKey(a)}
+                {...menuProps(() => aspectMenu(a), { title: a.text, longPress: true })}
                 className={`${th.tag} ${rt.tag}`}
                 style={
                   {

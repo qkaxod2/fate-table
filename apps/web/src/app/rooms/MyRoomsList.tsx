@@ -1,8 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { menuProps } from '@/components/ui/ContextMenu';
 import { SkeletonRows } from '@/components/ui/Loading';
+import { toast, Toaster } from '@/components/ui/Toast';
+import { asset } from '@/lib/asset';
+import { copyText } from '@/lib/sheetText';
 import { useAccount } from '@/lib/account';
 import { fetchMyRooms, forgetRoom, loadRecentRooms, ROLE_LABEL, roomHref } from '@/lib/lobby';
 import { getSupabase } from '@/lib/supabase';
@@ -35,6 +40,7 @@ export function MyRoomsList({
 }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [exiting, setExiting] = useState<Row | null>(null);
+  const router = useRouter();
   const drop = (id: string) =>
     setLoad((l) => (l.kind === 'ready' ? { ...l, rows: l.rows.filter((r) => r.id !== id) } : l));
 
@@ -75,10 +81,48 @@ export function MyRoomsList({
 
   return (
     <>
+      <Toaster />
       {heading && <h2 className={styles.listHeading}>{heading}</h2>}
       <ul className={styles.roomList}>
         {rows.map((r) => (
-          <li key={r.id} className={styles.roomRow}>
+          <li
+            key={r.id}
+            className={styles.roomRow}
+            {...menuProps(
+              () => {
+                const url = `${location.origin}${asset(roomHref(r.id))}`;
+                return [
+                  { label: '들어가기', run: () => router.push(roomHref(r.id)) },
+                  { label: '새 탭에서 열기', run: () => window.open(url, '_blank', 'noopener') },
+                  {
+                    label: '방 링크 복사',
+                    hint: '이미 들어간 사람용',
+                    run: async () =>
+                      toast(
+                        (await copyText(url))
+                          ? { text: '방 링크 복사됨', tone: 'success', key: 'room-link' }
+                          : { text: '복사 못 함', tone: 'error', key: 'room-link' },
+                      ),
+                  },
+                  load.fromServer
+                    ? {
+                        label: r.role === 'gm' ? '방 지우기…' : '방 나가기…',
+                        danger: true,
+                        run: () => setExiting(r),
+                      }
+                    : {
+                        label: '이 브라우저 기록에서 지우기',
+                        danger: true,
+                        run: () => {
+                          forgetRoom(r.id);
+                          drop(r.id);
+                        },
+                      },
+                ];
+              },
+              { title: r.name, longPress: true },
+            )}
+          >
             <Link href={roomHref(r.id)} className={styles.roomItem}>
               <span className={styles.roomName}>{r.name}</span>
               <span className={styles.leader} aria-hidden />

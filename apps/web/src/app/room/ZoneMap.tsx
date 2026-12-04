@@ -11,6 +11,7 @@ import {
   type RefObject,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { menuProps, type MenuItem } from '@/components/ui/ContextMenu';
 import { playSfx } from '@/fx/sfx';
 import styles from './ZoneMap.module.css';
 
@@ -22,6 +23,8 @@ interface Props {
   pending: boolean;
   /** 굴림 중엔 접고(hidden), 결과가 남아 있을 땐 낮게(compact) 보여 준다. 사용자가 누르면 그 선택을 따른다 */
   auto?: 'full' | 'compact' | 'hidden';
+  /** 토큰 우클릭 메뉴의 '시트 열기' */
+  onSheet?: (characterId: string) => void;
 }
 
 type Tool = 'move' | 'link';
@@ -35,7 +38,7 @@ const clamp = (n: number) => Math.min(96, Math.max(4, Math.round(n)));
  * 구역 지도. 구역은 0~100(%) 좌표에 놓이고, 연결선은 이동할 수 있는 길이다.
  * 누구나 자기 캐릭터 토큰을 끌어다(또는 눌러 고른 뒤 구역을 눌러) 옮기고, GM은 편집 모드에서 구역을 만들고 옮기고 잇는다.
  */
-export function ZoneMap({ state, run, isGm, canControl, pending, auto = 'full' }: Props) {
+export function ZoneMap({ state, run, isGm, canControl, pending, auto = 'full', onSheet }: Props) {
   const scene = state.scene;
   const box = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
@@ -154,12 +157,31 @@ export function ZoneMap({ state, run, isGm, canControl, pending, auto = 'full' }
       </button>
     );
 
+  const tokenMenu = (c: Character): MenuItem[] => {
+    const here = tokens[c.id] ?? null;
+    const can = canControl(c) && !editing && !pending;
+    return [
+      ...(onSheet ? [{ label: '시트 열기', run: () => onSheet(c.id) }] : []),
+      ...(can
+        ? [
+            'sep' as const,
+            { heading: `${term('zone')}으로 옮기기` },
+            ...zones
+              .filter((z) => z.id !== here)
+              .map((z) => ({ label: z.name, run: () => moveToken(c.id, z.id) })),
+            ...(here ? [{ label: '지도에서 빼기', run: () => moveToken(c.id, null) }] : []),
+          ]
+        : []),
+    ];
+  };
+
   const token = (c: Character) => {
     const mine = canControl(c);
     return (
       <button
         key={c.id}
         type="button"
+        {...menuProps(() => tokenMenu(c), { title: c.name, longPress: true })}
         className={styles.token}
         data-token={c.id}
         data-npc={c.isNpc || undefined}

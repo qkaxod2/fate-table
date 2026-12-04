@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { RouteTracker } from '@/components/nav/RouteTracker';
+import { ContextMenuHost } from '@/components/ui/ContextMenu';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@fontsource-variable/hahmlet';
 import './globals.css';
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <RouteTracker />
         {children}
+        <ContextMenuHost />
       </body>
     </html>
   );

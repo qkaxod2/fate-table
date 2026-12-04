@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { menuProps } from '@/components/ui/ContextMenu';
 import { SkeletonRows } from '@/components/ui/Loading';
 import { toast, Toaster } from '@/components/ui/Toast';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -12,7 +14,7 @@ import {
   deleteMyCharacter,
   listMyCharacters,
 } from '@/lib/myCharacters';
-import { draftToText } from '@/lib/sheetText';
+import { copyText, draftToText } from '@/lib/sheetText';
 import lobby from '../rooms/lobby.module.css';
 import { draftToForm, Sheet } from '../create/Sheet';
 import styles from './characters.module.css';
@@ -31,6 +33,7 @@ export function CharacterShelf() {
   /** 지우기를 한 번 누른 카드. 같은 자리에서 한 번 더 눌러야 지운다 */
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let alive = true;
@@ -78,7 +81,30 @@ export function CharacterShelf() {
             const f = draftToForm(c);
             const asking = confirming === c.key;
             return (
-              <li key={c.key} className={styles.item}>
+              <li
+                key={c.key}
+                className={styles.item}
+                {...menuProps(
+                  () => [
+                    {
+                      label: '고치기',
+                      run: () => router.push(`/create/?edit=${encodeURIComponent(c.key)}`),
+                    },
+                    { label: '사본 만들기', run: () => copy(c) },
+                    {
+                      label: '글로 복사',
+                      run: async () =>
+                        toast(
+                          (await copyText(draftToText(c)))
+                            ? { text: '시트를 글로 복사함', tone: 'success', key: 'characters' }
+                            : { text: '복사 못 함', tone: 'error', key: 'characters' },
+                        ),
+                    },
+                    { label: '지우기…', danger: true, run: () => setConfirming(c.key) },
+                  ],
+                  { title: c.name },
+                )}
+              >
                 <Sheet {...f} saved />
                 <div className={styles.actions} data-asking={asking || undefined}>
                   {asking ? (
