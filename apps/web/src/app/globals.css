@@ -292,3 +292,11 @@ button[aria-busy='true']::after {
     translate: 0 0;
   }
 }
+
+/* 길게 눌러 메뉴를 여는 곳: 글 고르기 돋보기 · iOS 기본 말풍선이 겹치지 않게 */
+@media (pointer: coarse) {
+  [data-ctx='press'] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}

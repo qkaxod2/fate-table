@@ -1,9 +1,13 @@
 'use client';
 
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { parseRich } from '@fate/rules-engine';
 import type { LogLine } from '@/lib/copy';
 import { reducedMotion } from '@/lib/motion';
+import { copyText } from '@/lib/sheetText';
+import { menuProps } from '../ui/ContextMenu';
 import { RichText } from '../ui/RichText';
+import { toast } from '../ui/Toast';
 import { Typewriter } from '../ui/Typewriter';
 import styles from './StoryLog.module.css';
 
@@ -290,8 +294,20 @@ const Line = memo(function Line({
   onUndo: ((seq: number) => void) | undefined;
 }) {
   const line: LogLine = fx ? { seq, kind, text, fx } : { seq, kind, text };
+  const said = who || kind === 'chat' ? splitSpeaker(text) : null;
+  const copy = async (t: string) =>
+    toast(
+      (await copyText(plain(t)))
+        ? { text: '복사됨', tone: 'success', key: 'ctx-copy' }
+        : { text: '복사 못 함', tone: 'error', key: 'ctx-copy' },
+    );
   return (
     <li
+      {...menuProps(() => [
+        { label: '이 줄 복사', run: () => copy(text) },
+        ...(said?.[0] ? [{ label: '대사만 복사', run: () => copy(said[1]) }] : []),
+        ...(onUndo ? [{ label: '이 일 되돌리기', danger: true, run: () => onUndo(seq) }] : []),
+      ])}
       className={styles.line}
       data-kind={kind}
       data-open={open || undefined}
@@ -364,6 +380,13 @@ function BookLine({ line, typing }: { line: LogLine; typing: boolean }) {
     );
   }
   return <span>{line.text}</span>;
+}
+
+/** 복사할 때는 꾸밈 표시(**굵게** 같은 것)를 걷어 낸다 */
+function plain(t: string): string {
+  return parseRich(t, { gm: true })
+    .map((x) => x.text)
+    .join('');
 }
 
 /** 스스로 스크롤되는 가장 가까운 칸. 문서 자체는 고르지 않는다 */
