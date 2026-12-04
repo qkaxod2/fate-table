@@ -11,6 +11,7 @@ import type {
   MediaMeta,
   Music,
   Modifier,
+  StoryClock,
   Outcome,
   Role,
   StageFxKind,
@@ -175,6 +176,8 @@ export interface EventPayloads {
   'music.set': { music: Music | null };
   /** 유튜브 음악 잠시 멈춤 · 다시 틀기 (바뀐 음악을 통째로 싣는다) */
   'music.paused': { music: Music };
+  /** 이야기 속 시계 (null이면 치움). by: 돌린 만큼(분), 맞췄으면 없음 */
+  'clock.set': { clock: StoryClock | null; by?: number };
   'dice.secret_rolled': { dice: Dice; modifier: number; label?: string };
   'gm.note': { text: string };
   /** 자료 공개. to가 null이면 모두에게(public), 아니면 그 한 사람에게(owner) 가는 이벤트 */

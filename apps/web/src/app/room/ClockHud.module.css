@@ -1,0 +1,290 @@
+/* 장면 제목 옆의 이야기 속 시계 */
+.wrap {
+  position: relative;
+}
+
+.hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px 0 5px;
+  border: 1px solid var(--table-line-hi);
+  border-radius: 999px;
+  background: rgb(20 19 17 / 0.62);
+  backdrop-filter: blur(6px);
+  color: var(--on-table);
+  font: 600 13px var(--f-ui);
+  white-space: nowrap;
+  box-shadow: 0 6px 18px -10px #000;
+}
+
+button.hud {
+  cursor: pointer;
+  transition:
+    border-color var(--dur-hover) var(--ease),
+    background var(--dur-hover) var(--ease),
+    var(--press);
+}
+
+button.hud:hover,
+button.hud[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--brass-hi) 70%, transparent);
+  background: rgb(20 19 17 / 0.78);
+}
+
+button.hud:active {
+  scale: 0.97;
+}
+
+.hud[data-empty] {
+  padding: 0 12px;
+  border-style: dashed;
+  background: rgb(20 19 17 / 0.4);
+  color: var(--on-table-2);
+}
+
+.place {
+  font-size: 12.5px;
+}
+
+.day {
+  color: var(--brass-hi);
+  font-weight: 700;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  animation: tick 0.5s var(--ease-out) backwards;
+}
+
+@keyframes tick {
+  from {
+    opacity: 0;
+    translate: 0 -5px;
+  }
+}
+
+/* 해시계: 때마다 하늘빛이 바뀌고, 해(달)가 한 바퀴 돈다 */
+.dial {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.sky {
+  stroke: var(--table-line-hi);
+  stroke-width: 1;
+  transition: fill 0.6s var(--ease);
+}
+
+.horizon {
+  stroke: rgb(236 232 222 / 0.28);
+  stroke-width: 1;
+}
+
+.body {
+  transition: fill 0.6s var(--ease);
+}
+
+.dial[data-phase='dawn'] .sky {
+  fill: #4a3f5c;
+}
+.dial[data-phase='dawn'] .body {
+  fill: #f2b48a;
+}
+.dial[data-phase='morning'] .sky {
+  fill: #3f5f74;
+}
+.dial[data-phase='morning'] .body {
+  fill: #f6d78a;
+}
+.dial[data-phase='day'] .sky {
+  fill: #4b7690;
+}
+.dial[data-phase='day'] .body {
+  fill: #ffe39a;
+}
+.dial[data-phase='evening'] .sky {
+  fill: #6a4044;
+}
+.dial[data-phase='evening'] .body {
+  fill: #f0965f;
+}
+.dial[data-phase='night'] .sky {
+  fill: #1d2236;
+}
+.dial[data-phase='night'] .body {
+  fill: #dfe3f0;
+}
+
+/* ---------- GM 쪽지 ---------- */
+.pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 284px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink-1);
+  box-shadow:
+    0 0 0 1px var(--paper-edge),
+    0 18px 40px -14px rgb(0 0 0 / 0.6);
+  transform-origin: top left;
+  animation: pop-in var(--dur-enter) var(--ease-out) backwards;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 -4px;
+  }
+}
+
+.label {
+  margin: 2px 2px 0;
+  color: var(--ink-3);
+  font: 600 11px var(--f-ui);
+  letter-spacing: 0.06em;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.steps button,
+.go,
+.clear {
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink-1);
+  font: 700 12px var(--f-ui);
+  cursor: pointer;
+  transition:
+    background var(--dur-hover) var(--ease),
+    color var(--dur-hover) var(--ease),
+    var(--press);
+}
+
+.steps button:hover,
+.go:not(:disabled):hover {
+  background: var(--seal);
+  border-color: var(--seal);
+  color: var(--seal-ink);
+}
+
+.steps button:active,
+.go:active {
+  scale: 0.96;
+}
+
+.steps .wide {
+  grid-column: span 2;
+}
+
+.setRow {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 0;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 600 12px var(--f-ui);
+}
+
+.field input,
+.timeInput {
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-1);
+  font: 600 13px var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+
+.field input {
+  width: 40px;
+  padding: 0 0 0 8px;
+  height: 30px;
+}
+
+.timeInput {
+  flex: 1;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.go {
+  padding: 0 10px;
+}
+
+.go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.preview {
+  margin: -2px 2px 0;
+  color: var(--ink-3);
+  font: 500 11.5px var(--f-ui);
+}
+
+.clear {
+  margin-top: 2px;
+  background: none;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.clear:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
+:is(.steps button, .go, .clear, button.hud):focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .hud {
+    height: 26px;
+    gap: 5px;
+    padding: 0 9px 0 3px;
+    font-size: 12px;
+  }
+  .dial {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time,
+  .pop {
+    animation: none;
+  }
+}

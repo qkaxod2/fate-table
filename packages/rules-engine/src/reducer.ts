@@ -673,6 +673,11 @@ const handlers: Handlers = {
     return rest;
   },
   'music.paused': (s, p) => ({ ...s, music: p.music }),
+  'clock.set': (s, p) => {
+    if (p.clock) return { ...s, clock: p.clock };
+    const { clock: _c, ...rest } = s;
+    return rest;
+  },
   'gm.note': (s) => s,
   'handout.shown': (s, p, e) => {
     const was = s.handouts?.[p.handout.id];

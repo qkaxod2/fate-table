@@ -15,6 +15,10 @@ import { initialOf } from '@/lib/initial';
 import { ensureSession, getSupabase } from '@/lib/supabase';
 import { RemoteRoom } from '@/state/remoteRoom';
 import styles from './screen.module.css';
+import { ClockHud } from '../room/ClockHud';
+
+/** 방송 화면은 보기만 한다 */
+const noRun = async () => [];
 
 type Load =
   | { kind: 'loading' }
@@ -132,6 +136,11 @@ export function ScreenView({
           {state.session ? ` · ${name}` : ''}
         </p>
         <h1 key={state.scene?.id ?? 'none'}>{state.scene?.name ?? '장면을 기다리는 중'}</h1>
+        {state.clock && (
+          <div className={styles.clock}>
+            <ClockHud clock={state.clock} isGm={false} run={noRun} />
+          </div>
+        )}
         {aspects.length > 0 && (
           <ul className={styles.aspects} aria-label="장면 특성">
             {aspects.map((a) => (

@@ -250,6 +250,22 @@ export const CommandSchema = z.discriminatedUnion('type', [
   }),
   /** 유튜브 음악을 모두에게 잠시 멈추거나 다시 튼다 */
   cmd('music.pause', { paused: z.boolean() }),
+  /** 이야기 속 시계를 맞춘다 (며칠째, 그날의 분) */
+  cmd('clock.set', {
+    day: z.number().int().min(1).max(9999),
+    minute: z.number().int().min(0).max(1439),
+  }),
+  /** 시계를 앞뒤로 돌린다 (분). 여러 번 눌러도 서버의 시각에 차례로 더해진다 */
+  cmd('clock.advance', {
+    minutes: z
+      .number()
+      .int()
+      .min(-7 * 1440)
+      .max(7 * 1440)
+      .refine((m) => m !== 0, { message: 'zero' }),
+  }),
+  /** 시계를 치운다 */
+  cmd('clock.clear', {}),
   cmd('gm.note', { text: visible(4000) }),
   /** 자료(핸드아웃) 보여 주기: to가 비면 모두에게, 있으면 그 참가자들에게만. 같은 id로 다시 보내면 고친 내용으로 바뀐다 */
   cmd('handout.show', {
