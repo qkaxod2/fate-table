@@ -527,6 +527,46 @@ const handlers: Handlers = {
       };
     }),
   'consequence.cleared': (s, p) => clearConsequence(s, p.characterId, p.slot),
+  'stress.set': (s, p) =>
+    patchCharacter(s, p.characterId, (c) => {
+      const stress = [...c.stress] as Character['stress'];
+      stress[p.box - 1] = p.used;
+      return { ...c, stress };
+    }),
+  'consequence.set': (s, p) => {
+    const c = s.characters[p.characterId];
+    if (!c) return s;
+    const cur = c.consequences[p.slot];
+    const prev = s.aspects[p.aspectId];
+    return {
+      ...s,
+      characters: {
+        ...s.characters,
+        [c.id]: {
+          ...c,
+          consequences: {
+            ...c.consequences,
+            [p.slot]:
+              cur?.aspectId === p.aspectId ? cur : { aspectId: p.aspectId, recovering: false },
+          },
+        },
+      },
+      aspects: {
+        ...s.aspects,
+        [p.aspectId]: prev
+          ? { ...prev, text: p.text }
+          : {
+              id: p.aspectId,
+              ownerType: 'character',
+              ownerId: c.id,
+              kind: 'consequence',
+              text: p.text,
+              freeInvokes: 0,
+              hidden: false,
+            },
+      },
+    };
+  },
 
   'contest.started': (s, p) => ({
     ...s,

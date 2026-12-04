@@ -233,6 +233,16 @@ export function describe(e: RoomEvent, state: RoomState): LogLine | null {
         'system',
         `${name(state, e.payload.characterId)}의 ${josa(term(e.payload.slot), '이/가')} 나았다`,
       );
+    case 'stress.set':
+      return line(
+        'gm',
+        `GM이 ${name(state, e.payload.characterId)}의 ${term('stress')} ${e.payload.box}번 칸을 ${e.payload.used ? '체크했다' : '비웠다'}`,
+      );
+    case 'consequence.set':
+      return line(
+        'gm',
+        `GM이 ${name(state, e.payload.characterId)}의 ${josa(term(e.payload.slot), '을/를')} 적었다: 「${e.payload.text}」`,
+      );
     case 'milestone.granted': {
       const size = { minor: '작은', significant: '중요한', major: '큰' }[e.payload.size];
       return line(

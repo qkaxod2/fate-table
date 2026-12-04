@@ -109,6 +109,8 @@ const GM_ONLY: ReadonlySet<CommandType> = new Set<CommandType>([
   'conflict.start',
   'conflict.end',
   'consequence.clear',
+  'stress.set',
+  'consequence.set',
   'contest.start',
   'contest.exchange',
   'contest.end',
@@ -754,6 +756,17 @@ const resolvers: Resolvers = {
   'consequence.clear': (s, p, a) => {
     need(need(s.characters[p.characterId], 'character').consequences[p.slot], 'consequence');
     return one(ev('consequence.cleared', a, p));
+  },
+  'stress.set': (s, p, a) => {
+    const c = need(s.characters[p.characterId], 'character');
+    if (c.stress[p.box - 1] === p.used) throw new CommandError('INVALID', 'no change');
+    return one(ev('stress.set', a, p));
+  },
+  'consequence.set': (s, p, a, ctx) => {
+    const c = need(s.characters[p.characterId], 'character');
+    const cur = c.consequences[p.slot];
+    const aspectId = cur?.aspectId ?? ctx.newId();
+    return one(ev('consequence.set', a, { ...p, aspectId }));
   },
 
   'contest.start': (s, p, a, ctx) => {

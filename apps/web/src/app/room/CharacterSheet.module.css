@@ -393,7 +393,7 @@
 
 /* 열려 있는 동안 상태가 바뀌면(스트레스가 차거나 후유증이 생기면) 툭 바뀌지 않고 번지듯 바뀐다 */
 .stunts li,
-.stress span,
+.stress > *,
 .cons li {
   transition:
     opacity var(--dur-hover) var(--ease-out),
@@ -409,8 +409,11 @@
   margin-bottom: var(--s-3);
 }
 
-.stress span {
+.stress > * {
   position: relative;
+  box-sizing: border-box;
+  padding: 0;
+  background: transparent;
   display: grid;
   place-items: center;
   width: 34px;
@@ -421,13 +424,21 @@
   font: 800 16px var(--f-fig);
 }
 
-.stress span[data-used] {
+.stress button {
+  cursor: pointer;
+}
+
+.stress button:not(:disabled):hover {
+  border-color: var(--seal);
+}
+
+.stress > [data-used] {
   border: 2px solid var(--seal);
   background: var(--seal);
   color: transparent;
 }
 
-.stress span[data-used]::after {
+.stress > [data-used]::after {
   content: '✕';
   position: absolute;
   color: var(--seal-ink);

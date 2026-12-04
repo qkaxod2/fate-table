@@ -166,6 +166,14 @@ export const CommandSchema = z.discriminatedUnion('type', [
   cmd('character.concede', { characterId: id }),
   cmd('consequence.startRecovery', { characterId: id, slot }),
   cmd('consequence.clear', { characterId: id, slot }),
+  /** GM이 스트레스 칸을 손으로 체크하거나 비운다 */
+  cmd('stress.set', {
+    characterId: id,
+    box: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    used: z.boolean(),
+  }),
+  /** GM이 후유증을 손으로 적어 넣거나 고친다 (빈 칸이면 새로, 있으면 글만 고친다) */
+  cmd('consequence.set', { characterId: id, slot, text }),
 
   cmd('contest.start', { sides: z.array(id).length(2) }),
   cmd('contest.exchange', {
