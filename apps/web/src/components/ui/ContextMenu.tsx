@@ -77,12 +77,13 @@ export function arrange(items: MenuItem[]): MenuItem[] {
 const LONG_PRESS_MS = 500;
 const MOVE_SLOP = 10;
 
+const NATIVE_FIELDS = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+
 /** 글 입력 칸 안이거나 글을 골라 둔 상태: 브라우저 메뉴(복사·붙여넣기)를 그대로 둔다 */
 function wantsNative(e: ReactMouseEvent): boolean {
   if (e.shiftKey) return true;
   const t = e.target as HTMLElement | null;
-  if (t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]'))
-    return true;
+  if (t?.closest?.(NATIVE_FIELDS)) return true;
   const sel = typeof window !== 'undefined' ? window.getSelection() : null;
   return !!sel && sel.toString().trim().length > 0;
 }
@@ -172,6 +173,18 @@ const none = () => null;
 /** 앱에 하나만 둔다 (layout) */
 export function ContextMenuHost() {
   const open = useSyncExternalStore(subscribe, snapshot, none);
+  // 앱이 메뉴를 주지 않는 곳에서는 브라우저 기본 메뉴도 띄우지 않는다.
+  // 글 입력 칸(붙여넣기·맞춤법)과 Shift+우클릭만 기본 메뉴를 남긴다
+  useEffect(() => {
+    const block = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.shiftKey) return;
+      const t = e.target as Element | null;
+      if (t?.closest?.(NATIVE_FIELDS)) return;
+      e.preventDefault();
+    };
+    document.addEventListener('contextmenu', block);
+    return () => document.removeEventListener('contextmenu', block);
+  }, []);
   if (!open) return null;
   return <Menu key={open.at} open={open} />;
 }
