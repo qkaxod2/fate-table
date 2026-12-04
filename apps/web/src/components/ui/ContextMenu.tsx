@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { copyText } from '@/lib/sheetText';
 import styles from './ContextMenu.module.css';
 
 /**
@@ -163,6 +164,28 @@ export function menuProps(
   };
 }
 
+/** 어디서든 쓰는 기본 메뉴: 고른 글 복사, 링크, 뒤로 · 앞으로 · 새로고침, 주소 복사 */
+export function pageItems(target: Element | null): MenuItem[] {
+  const picked = window.getSelection()?.toString() ?? '';
+  const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+  return [
+    ...(picked.trim() ? [{ label: '복사', hint: 'Ctrl+C', run: () => copyText(picked) }] : []),
+    ...(link
+      ? [
+          'sep' as const,
+          { label: '새 탭에서 열기', run: () => window.open(link.href, '_blank', 'noopener') },
+          { label: '링크 주소 복사', run: () => copyText(link.href) },
+        ]
+      : []),
+    'sep',
+    { label: '뒤로', hint: 'Alt+←', disabled: history.length <= 1, run: () => history.back() },
+    { label: '앞으로', hint: 'Alt+→', run: () => history.forward() },
+    { label: '새로고침', hint: 'F5', run: () => location.reload() },
+    'sep',
+    { label: '이 페이지 주소 복사', run: () => copyText(location.href) },
+  ];
+}
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -173,17 +196,20 @@ const none = () => null;
 /** 앱에 하나만 둔다 (layout) */
 export function ContextMenuHost() {
   const open = useSyncExternalStore(subscribe, snapshot, none);
-  // 앱이 메뉴를 주지 않는 곳에서는 브라우저 기본 메뉴도 띄우지 않는다.
-  // 글 입력 칸(붙여넣기·맞춤법)과 Shift+우클릭만 기본 메뉴를 남긴다
+  // 앱이 메뉴를 주지 않는 곳에서는 브라우저 메뉴 대신 기본 메뉴(복사 · 뒤로 · 새로고침 …)를 띄운다.
+  // 글 입력 칸(붙여넣기·맞춤법)과 Shift+우클릭은 브라우저 메뉴를 그대로 둔다
   useEffect(() => {
-    const block = (e: MouseEvent) => {
+    const onMenu = (e: MouseEvent) => {
       if (e.defaultPrevented || e.shiftKey) return;
       const t = e.target as Element | null;
       if (t?.closest?.(NATIVE_FIELDS)) return;
       e.preventDefault();
+      // 터치로 길게 누를 때는 글 고르기 같은 기기 동작에 맡긴다
+      if (lastPointer === 'touch') return;
+      openMenu({ x: e.clientX, y: e.clientY, items: arrange(pageItems(t)), sheet: false });
     };
-    document.addEventListener('contextmenu', block);
-    return () => document.removeEventListener('contextmenu', block);
+    document.addEventListener('contextmenu', onMenu);
+    return () => document.removeEventListener('contextmenu', onMenu);
   }, []);
   if (!open) return null;
   return <Menu key={open.at} open={open} />;
