@@ -2,6 +2,7 @@ import { term } from '@fate/glossary';
 import type { Action, Outcome, RoomEvent, RoomState } from '@fate/rules-engine';
 import { josa } from '@/lib/josa';
 import { musicLabel } from '@/lib/ambience';
+import { clockLabel, clockSpan } from '@/lib/clock';
 import { speakerOf } from '@/components/scene/stageBeat';
 
 /** 판정 연출 (design-system.md 17·21절). 크게 찍는 글자는 한국어 결과(word)다. */
@@ -170,6 +171,16 @@ export function describe(e: RoomEvent, state: RoomState): LogLine | null {
       const m = e.payload.music;
       const paused = 'youtube' in m && m.pausedAt !== undefined;
       return line('system', paused ? '음악을 잠시 멈췄다' : `음악을 다시 틀었다: ${musicLabel(m)}`);
+    }
+    case 'clock.set': {
+      const { clock, by } = e.payload;
+      if (!clock) return line('system', '시계를 치웠다');
+      return line(
+        'system',
+        by
+          ? `시간이 흘렀다 (${clockSpan(by)}) · ${clockLabel(clock)}`
+          : `시계: ${clockLabel(clock)}`,
+      );
     }
     case 'dice.secret_rolled': {
       const sum = e.payload.dice.reduce<number>((n, d) => n + d, 0) + e.payload.modifier;

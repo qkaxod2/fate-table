@@ -122,6 +122,14 @@
   font: 600 12.5px var(--f-ui);
 }
 
+/* 장면 제목과 이야기 속 시계를 한 줄에 */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
 .role {
   align-self: center;
   color: var(--on-table-3);

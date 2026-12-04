@@ -78,6 +78,12 @@
   animation: rise 0.9s ease both;
 }
 
+/* 방송 화면에서는 시계를 크게 */
+.clock {
+  margin: -0.2em 0 0.8em;
+  zoom: 1.5;
+}
+
 .aspects {
   display: flex;
   flex-wrap: wrap;

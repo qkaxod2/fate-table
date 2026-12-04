@@ -97,6 +97,7 @@ import { FormatBar, formatShortcut } from '@/components/ui/FormatBar';
 import { GmBar, GmPanel, NarrationInput, SceneStarter, type GmOpen } from './GmConsole';
 import { RoomSettings } from './RoomSettings';
 import { SoundControl } from '@/components/ui/SoundControl';
+import { ClockHud } from './ClockHud';
 import { getSupabase } from '@/lib/supabase';
 import { downloadText, exportFileName, logToMarkdown } from '@/lib/logExport';
 import { sessionReport } from '@/lib/sessionReport';
@@ -123,6 +124,9 @@ const LIGHT: ReadonlySet<Command['type']> = new Set([
   'character.expression',
   'stage.fx',
   'sfx.play',
+  'clock.set',
+  'clock.advance',
+  'clock.clear',
 ]);
 
 /** GM이 한 일 중 알림에 "되돌리기"를 달아 주는 것 */
@@ -1501,7 +1505,10 @@ export function RoomTable({
           <p className={rt.kicker}>
             {state.session ? `세션 ${state.session.number}` : '방'} · {name}
           </p>
-          <h1 key={state.scene?.id ?? 'none'}>{state.scene?.name ?? '장면을 기다리는 중'}</h1>
+          <div className={rt.titleRow}>
+            <h1 key={state.scene?.id ?? 'none'}>{state.scene?.name ?? '장면을 기다리는 중'}</h1>
+            <ClockHud clock={state.clock} isGm={isGm} run={run} />
+          </div>
         </header>
 
         <div className={th.tools}>

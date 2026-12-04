@@ -127,6 +127,9 @@ const GM_ONLY: ReadonlySet<CommandType> = new Set<CommandType>([
   'handout.hide',
   'music.set',
   'music.pause',
+  'clock.set',
+  'clock.advance',
+  'clock.clear',
   'dice.secret',
   'narration.post',
   'sfx.play',
@@ -896,6 +899,20 @@ const resolvers: Resolvers = {
     if (p.paused) return one(ev('music.paused', a, { music: { ...m, pausedAt: now } }));
     const { pausedAt, ...rest } = m;
     return one(ev('music.paused', a, { music: { ...rest, at: m.at + (now - (pausedAt ?? now)) } }));
+  },
+  'clock.set': (_s, p, a) => one(ev('clock.set', a, { clock: { day: p.day, minute: p.minute } })),
+  'clock.advance': (s, p, a) => {
+    const c = need(s.clock, 'clock');
+    // 1일차 0시보다 앞으로는 돌리지 않는다
+    const total = Math.max(0, (c.day - 1) * 1440 + c.minute + p.minutes);
+    const clock = { day: Math.min(9999, Math.floor(total / 1440) + 1), minute: total % 1440 };
+    if (clock.day === c.day && clock.minute === c.minute)
+      throw new CommandError('INVALID', 'clock unchanged');
+    return one(ev('clock.set', a, { clock, by: p.minutes }));
+  },
+  'clock.clear': (s, _p, a) => {
+    need(s.clock, 'clock');
+    return one(ev('clock.set', a, { clock: null }));
   },
   'gm.note': (_s, p, a) => one(ev('gm.note', a, p, 'gm')),
   'handout.show': (s, p, a) => {
